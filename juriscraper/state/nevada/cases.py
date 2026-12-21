@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from typing import Annotated, ClassVar
 
@@ -57,6 +58,9 @@ NEVADA_DOCKET_TYPE_MAP: dict[str, DocketType] = {
 }
 
 
+DIST_CT_LOCATION_RE = re.compile(r"(.+)\s+(co|county|city)\.?")
+
+
 def originating_court_id_validator(
     value: object, info: ValidationInfo[object | None]
 ) -> NevadaCourtID:
@@ -76,7 +80,7 @@ def originating_court_id_validator(
         raise ValueError(f"expected str, but got {type(value).__name__}.")
     court_name = value.lower().strip()
 
-    if "judicial district court" in court_name:
+    if "district court" in court_name:
         ordinal = ordinal_to_int(court_name.split()[0])
 
         match ordinal:
@@ -104,7 +108,40 @@ def originating_court_id_validator(
                 return NevadaCourtID.DISTRICT_11
             case _:
                 raise ValueError(
-                    f"Unrecognized Nevada district court (district {ordinal}"
+                    f"Unrecognized Nevada district court (district {ordinal})"
+                )
+
+    if (m := DIST_CT_LOCATION_RE.match(court_name)) is not None:
+        city = m[2] == "city"
+
+        match m[1].strip():
+            case "carson" if city:
+                return NevadaCourtID.DISTRICT_1
+            case "storey":
+                return NevadaCourtID.DISTRICT_1
+            case "washoe":
+                return NevadaCourtID.DISTRICT_2
+            case "lyon":
+                return NevadaCourtID.DISTRICT_3
+            case "elko":
+                return NevadaCourtID.DISTRICT_4
+            case "esmeralda" | "nye":
+                return NevadaCourtID.DISTRICT_5
+            case "humboldt":
+                return NevadaCourtID.DISTRICT_6
+            case "eureka" | "lincoln" | "white pine":
+                return NevadaCourtID.DISTRICT_7
+            case "clark":
+                return NevadaCourtID.DISTRICT_8
+            case "douglas":
+                return NevadaCourtID.DISTRICT_9
+            case "churchill":
+                return NevadaCourtID.DISTRICT_10
+            case "pershing" | "lander" | "mineral":
+                return NevadaCourtID.DISTRICT_11
+            case _:
+                raise ValueError(
+                    f"Unrecognized Nevada district court {court_name!r}"
                 )
 
     if "municipal" in court_name or "justice" in court_name:
